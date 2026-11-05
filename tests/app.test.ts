@@ -187,3 +187,22 @@ describe('trip screen', () => {
     expect(values).toEqual(['pdf', 'webp', 'jpeg']);
   });
 });
+
+describe('theme button', () => {
+  it('cycles the theme from the header and shows the current choice', async () => {
+    const { initTheme } = await import('../src/ui/theme');
+    const mq = { matches: false, addEventListener() {}, removeEventListener() {} };
+    const theme = initTheme({ storage: window.localStorage, doc: document, matchMedia: () => mq });
+    document.body.innerHTML = '<div id="app"></div>';
+    root = document.getElementById('app')!;
+    await mountApp(root, { store, now: NOV2_1142, storage: window.localStorage, exportTrip, deliver, theme });
+    const btn = () => root.querySelector<HTMLButtonElement>('[data-action="theme"]')!;
+    expect(btn().textContent).toMatch(/auto/i);
+    btn().click();
+    expect(btn().textContent).toMatch(/light/i);
+    btn().click();
+    expect(btn().textContent).toMatch(/dark/i);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem('theme')).toBe('dark');
+  });
+});

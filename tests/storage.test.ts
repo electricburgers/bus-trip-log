@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTrip } from '../src/lib/trip';
 import { createTripStore, type TripStore } from '../src/lib/storage';
 
@@ -72,6 +72,50 @@ describe('photos', () => {
   it('removes a single photo', async () => {
     const t = trip('2026-11-02');
     const p = await store.addPhoto({ tripId: t.id, label: 'X', mime: 'image/jpeg', data: new ArrayBuffer(1) });
+    await store.removePhoto(p.id);
+    expect(await store.listPhotos(t.id)).toEqual([]);
+  });
+});
+
+describe('photo lookups scale with the trip, not the whole library', () => {
+  const bytes = (n: number) => new Uint8Array([n]).buffer;
+
+  it('lists only the requested trip, oldest first, among many trips', async () => {
+    const mine = trip('2026-11-02', 'mine');
+    const others = Array.from({ length: 20 }, (_, i) => trip('2026-10-01', `other-${i}`));
+    for (const o of others) await store.addPhoto({ tripId: o.id, label: 'x', mime: 'image/jpeg', data: bytes(9) });
+    const first = await store.addPhoto({ tripId: mine.id, label: 'first', mime: 'image/jpeg', data: bytes(1) });
+    for (const o of others) await store.addPhoto({ tripId: o.id, label: 'y', mime: 'image/jpeg', data: bytes(9) });
+    const second = await store.addPhoto({ tripId: mine.id, label: 'second', mime: 'image/jpeg', data: bytes(2) });
+    expect((await store.listPhotos(mine.id)).map((p) => p.label)).toEqual(['first', 'second']);
+    expect(new Set([first.id, second.id]).size).toBe(2);
+  });
+
+  it('uses a bounded key range instead of scanning every photo', async () => {
+    const t = trip('2026-11-02');
+    await store.addPhoto({ tripId: t.id, label: 'a', mime: 'image/jpeg', data: bytes(1) });
+    const spy = vi.spyOn(IDBObjectStore.prototype, 'getAll');
+    await store.listPhotos(t.id);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0]![0]).toBeInstanceOf(IDBKeyRange);
+    spy.mockRestore();
+  });
+
+  it('deleting a trip removes its photos and leaves others', async () => {
+    const a = trip('2026-11-02', 'a');
+    const b = trip('2026-11-03', 'b');
+    await store.saveTrip(a);
+    await store.saveTrip(b);
+    await store.addPhoto({ tripId: a.id, label: 'a1', mime: 'image/jpeg', data: bytes(1) });
+    await store.addPhoto({ tripId: b.id, label: 'b1', mime: 'image/jpeg', data: bytes(2) });
+    await store.deleteTrip(a.id);
+    expect(await store.listPhotos(a.id)).toEqual([]);
+    expect((await store.listPhotos(b.id)).map((p) => p.label)).toEqual(['b1']);
+  });
+
+  it('removes a single photo by id alone', async () => {
+    const t = trip('2026-11-02');
+    const p = await store.addPhoto({ tripId: t.id, label: 'a', mime: 'image/jpeg', data: bytes(1) });
     await store.removePhoto(p.id);
     expect(await store.listPhotos(t.id)).toEqual([]);
   });
