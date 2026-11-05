@@ -141,7 +141,7 @@ function longDate(iso: string): string {
   return `${weekday} ${String(d).padStart(2, '0')}-${MONTHS[m - 1]}-${y}`;
 }
 
-/** The plain-text lines used for the PDF page and the WebP/JPEG XL image. */
+/** The plain-text lines used for the PDF page and the WebP/JPEG image. */
 export function formatTripSummary(trip: Trip): SummaryLine[] {
   const lines: SummaryLine[] = [
     { text: `Trip${trip.tripNumber ? ` #${trip.tripNumber}` : ''} — ${longDate(trip.date)}`, bold: true },

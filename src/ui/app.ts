@@ -114,6 +114,16 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<void> 
     return `
       <article class="stop" data-stop="${esc(s.id)}">
         <h3>${i + 1}. ${STOP_LABELS[s.type]}</h3>
+        ${
+          yard
+            ? ''
+            : `<label>Stop type
+                <select data-field="type">
+                  <option value="pick-up"${s.type === 'pick-up' ? ' selected' : ''}>Pick Up</option>
+                  <option value="drop-off"${s.type === 'drop-off' ? ' selected' : ''}>Drop Off</option>
+                </select>
+              </label>`
+        }
         <label>Place <input data-field="name" value="${esc(s.name)}" autocomplete="off" placeholder="${yard ? 'Yard' : 'Business name'}"></label>
         <div class="row">
           <label>Actual time
@@ -135,6 +145,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<void> 
           <button type="button" data-action="photo" data-label="Dash odometer" class="small">📷 Dash photo</button>
           ${yard ? '' : '<button type="button" data-action="remove-stop" class="small danger">Remove stop</button>'}
         </div>
+        ${i < t.stops.length - 1 ? '<button type="button" data-action="insert-after" class="small">＋ Add a stop after this one</button>' : ''}
       </article>`;
   }
 
@@ -315,6 +326,10 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<void> 
         const type = root.querySelector<HTMLSelectElement>('[data-new-stop-type]')!.value as StopType;
         return commit(addStop(trip, { type }), { full: true });
       }
+      case 'insert-after': {
+        const at = trip.stops.findIndex((x) => x.id === stopId) + 1;
+        return commit(addStop(trip, { type: 'pick-up' }, at), { full: true });
+      }
       case 'remove-stop':
         return commit(removeStop(trip, stopId!), { full: true });
       case 'build-report':
@@ -391,6 +406,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<void> 
     if (stopId) {
       const stop = trip.stops.find((s) => s.id === stopId)!;
       if (field === 'name') return commit(setStop(trip, stopId, { name: raw }), { full: false });
+      if (field === 'type') return commit(setStop(trip, stopId, { type: raw as StopType }), { full: true });
       if (field === 'actualTime') {
         const t = raw === '' ? null : parseTime(raw);
         if (raw !== '' && t === null) return reject('Couldn’t read that time. Try 1:56 PM or 13:56.', formatTime(stop.actualTime));

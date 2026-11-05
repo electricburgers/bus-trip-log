@@ -10,5 +10,4 @@ export default defineConfig({
     setupFiles: ['tests/setup.ts'],
   },
   build: { target: 'es2022' },
-  optimizeDeps: { exclude: ['@jsquash/jxl'] },
 });

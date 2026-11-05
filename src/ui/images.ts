@@ -1,5 +1,4 @@
-import type { PdfPhoto } from '../lib/export';
-import { encodeSummaryImage, type ImageEncoders, type PixelData } from '../lib/export';
+import { encodeSummaryImage, type PdfPhoto } from '../lib/export';
 import { layoutStack } from '../lib/layout';
 import { formatTripSummary } from '../lib/trip';
 import type { Trip, TripPhoto } from '../lib/types';
@@ -66,20 +65,6 @@ export async function renderStackCanvas(trip: Trip, photos: TripPhoto[]): Promis
   return canvas;
 }
 
-export function realEncoders(canvas: HTMLCanvasElement): ImageEncoders {
-  return {
-    canvasToBlob: (mime, quality) => new Promise((resolve) => canvas.toBlob(resolve, mime, quality)),
-    async encodeJxl(pixels: PixelData) {
-      // Loaded on demand: the WASM encoder is large and only needed for JPEG XL exports.
-      const { default: encode } = await import('@jsquash/jxl/encode.js');
-      const image = new ImageData(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height);
-      return encode(image, { quality: 85 });
-    },
-  };
-}
-
-export async function encodeCanvas(canvas: HTMLCanvasElement, format: 'webp' | 'jxl'): Promise<Blob> {
-  const ctx = canvas.getContext('2d')!;
-  const { width, height, data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  return encodeSummaryImage({ width, height, data }, format, realEncoders(canvas));
+export async function encodeCanvas(canvas: HTMLCanvasElement, format: 'webp' | 'jpeg'): Promise<Blob> {
+  return encodeSummaryImage(format, (mime, quality) => new Promise((resolve) => canvas.toBlob(resolve, mime, quality)));
 }

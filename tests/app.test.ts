@@ -149,4 +149,41 @@ describe('trip screen', () => {
     root.querySelector<HTMLButtonElement>('[data-action="home"]')!.click();
     await vi.waitFor(() => expect(root.querySelectorAll('[data-action="open"]').length).toBe(1));
   });
+
+  it('inserts a new stop right after the one you choose, not just at the end', async () => {
+    stopEl(1).querySelector<HTMLButtonElement>('[data-action="insert-after"]')!.click();
+    await vi.waitFor(() => expect(root.querySelectorAll('[data-stop]').length).toBe(7));
+    const saved = await savedTrip();
+    expect(saved.stops.map((s) => s.type)).toEqual([
+      'arrive-yard',
+      'pick-up',
+      'pick-up',
+      'drop-off',
+      'pick-up',
+      'drop-off',
+      'return-to-yard',
+    ]);
+  });
+
+  it('lets you add several stops before the return to the yard', async () => {
+    for (let i = 0; i < 3; i++) {
+      root.querySelector<HTMLButtonElement>('[data-action="add-stop"]')!.click();
+      await vi.waitFor(() => expect(root.querySelectorAll('[data-stop]').length).toBe(7 + i));
+    }
+    const saved = await savedTrip();
+    expect(saved.stops).toHaveLength(9);
+    expect(saved.stops.at(-1)!.type).toBe('return-to-yard');
+  });
+
+  it('changes a stop between pick up and drop off', async () => {
+    const select = stopEl(1).querySelector<HTMLSelectElement>('[data-field="type"]')!;
+    select.value = 'drop-off';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await vi.waitFor(async () => expect((await savedTrip()).stops[1]!.type).toBe('drop-off'));
+  });
+
+  it('only offers JPEG, WebP and PDF for export', () => {
+    const values = Array.from(root.querySelectorAll<HTMLOptionElement>('[data-export-format] option')).map((o) => o.value);
+    expect(values).toEqual(['pdf', 'webp', 'jpeg']);
+  });
 });

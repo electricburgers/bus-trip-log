@@ -19,7 +19,7 @@ export interface StackItem {
 }
 
 /**
- * Positions for the single tall image (WebP / JPEG XL export): the text summary on
+ * Positions for the single tall image (WebP / JPEG export): the text summary on
  * top, then each photo scaled to the inner width with a caption above it.
  */
 export function layoutStack(input: StackInput): { height: number; items: StackItem[] } {

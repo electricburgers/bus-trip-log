@@ -12,7 +12,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@jsquash/jxl": "^1.3.0",
     "idb-keyval": "^6.3.0",
     "jspdf": "^4.2.1"
   },

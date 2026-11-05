@@ -2,12 +2,12 @@ import { jsPDF } from 'jspdf';
 import { formatTripSummary } from './trip';
 import type { Trip } from './types';
 
-export type ExportFormat = 'pdf' | 'webp' | 'jxl';
+export type ExportFormat = 'pdf' | 'webp' | 'jpeg';
 
 export const EXPORT_FORMATS: Record<ExportFormat, { mime: string; ext: string; label: string }> = {
   pdf: { mime: 'application/pdf', ext: 'pdf', label: 'PDF (summary + photos)' },
-  webp: { mime: 'image/webp', ext: 'webp', label: 'WebP image (summary)' },
-  jxl: { mime: 'image/jxl', ext: 'jxl', label: 'JPEG XL image (summary)' },
+  webp: { mime: 'image/webp', ext: 'webp', label: 'WebP image (summary + photos)' },
+  jpeg: { mime: 'image/jpeg', ext: 'jpg', label: 'JPEG image (summary + photos)' },
 };
 
 export function exportFilename(trip: Trip, format: ExportFormat): string {
@@ -66,32 +66,16 @@ export function buildPdf(trip: Trip, photos: PdfPhoto[]): Uint8Array<ArrayBuffer
   return new Uint8Array(doc.output('arraybuffer'));
 }
 
-export interface PixelData {
-  width: number;
-  height: number;
-  data: Uint8ClampedArray;
-}
+/** Canvas-backed encoder. Returns null if the browser can't produce that type. */
+export type CanvasToBlob = (mime: string, quality: number) => Promise<Blob | null>;
 
-export interface ImageEncoders {
-  /** Canvas-backed encoder. Returns null if the browser can't produce that type. */
-  canvasToBlob(mime: string, quality: number): Promise<Blob | null>;
-  /** WASM JPEG XL encoder (browsers can't encode JXL natively). */
-  encodeJxl(pixels: PixelData): Promise<ArrayBuffer>;
-}
-
-/** Turn the rendered summary pixels into a WebP or JPEG XL file. */
-export async function encodeSummaryImage(
-  pixels: PixelData,
-  format: 'webp' | 'jxl',
-  encoders: ImageEncoders,
-): Promise<Blob> {
-  if (format === 'jxl') {
-    const bytes = await encoders.encodeJxl(pixels);
-    return new Blob([bytes], { type: EXPORT_FORMATS.jxl.mime });
-  }
-  const blob = await encoders.canvasToBlob(EXPORT_FORMATS.webp.mime, 0.92);
-  if (!blob || blob.type !== EXPORT_FORMATS.webp.mime) {
-    throw new Error('This browser cannot encode WebP. Export as PDF or JPEG XL instead.');
+/** Turn the rendered summary canvas into a WebP or JPEG file. */
+export async function encodeSummaryImage(format: 'webp' | 'jpeg', canvasToBlob: CanvasToBlob): Promise<Blob> {
+  const { mime, label } = EXPORT_FORMATS[format];
+  const blob = await canvasToBlob(mime, 0.92);
+  if (!blob || blob.type !== mime) {
+    const name = format === 'webp' ? 'WebP' : 'JPEG';
+    throw new Error(`This browser cannot encode ${name}. Try exporting as PDF instead. (${label})`);
   }
   return blob;
 }

@@ -18,7 +18,7 @@ describe('exportFilename', () => {
   it('builds a sortable name from date and trip number', () => {
     expect(exportFilename(sampleTrip(), 'pdf')).toBe('trip-2026-11-02-148053.pdf');
     expect(exportFilename(sampleTrip(), 'webp')).toBe('trip-2026-11-02-148053.webp');
-    expect(exportFilename(sampleTrip(), 'jxl')).toBe('trip-2026-11-02-148053.jxl');
+    expect(exportFilename(sampleTrip(), 'jpeg')).toBe('trip-2026-11-02-148053.jpg');
   });
   it('omits the trip number when blank and strips unsafe characters', () => {
     const t = { ...sampleTrip(), tripNumber: '' };
@@ -31,7 +31,8 @@ describe('EXPORT_FORMATS', () => {
   it('declares mime types for each format', () => {
     expect(EXPORT_FORMATS.pdf.mime).toBe('application/pdf');
     expect(EXPORT_FORMATS.webp.mime).toBe('image/webp');
-    expect(EXPORT_FORMATS.jxl.mime).toBe('image/jxl');
+    expect(EXPORT_FORMATS.jpeg.mime).toBe('image/jpeg');
+    expect(Object.keys(EXPORT_FORMATS)).toEqual(['pdf', 'webp', 'jpeg']);
   });
 });
 
@@ -56,27 +57,26 @@ describe('buildPdf', () => {
 });
 
 describe('encodeSummaryImage', () => {
-  const pixels = { width: 2, height: 2, data: new Uint8ClampedArray(16) };
-
   it('encodes WebP through the canvas encoder', async () => {
     const canvasToBlob = vi.fn(async () => new Blob(['w'], { type: 'image/webp' }));
-    const blob = await encodeSummaryImage(pixels, 'webp', { canvasToBlob, encodeJxl: vi.fn() });
+    const blob = await encodeSummaryImage('webp', canvasToBlob);
     expect(canvasToBlob).toHaveBeenCalledWith('image/webp', 0.92);
     expect(blob.type).toBe('image/webp');
   });
 
-  it('encodes JPEG XL through the injected WASM encoder', async () => {
-    const encodeJxl = vi.fn(async () => new Uint8Array([0xff, 0x0a]).buffer);
-    const blob = await encodeSummaryImage(pixels, 'jxl', { canvasToBlob: vi.fn(), encodeJxl });
-    expect(encodeJxl).toHaveBeenCalledWith(pixels);
-    expect(blob.type).toBe('image/jxl');
-    expect(blob.size).toBe(2);
+  it('encodes JPEG through the canvas encoder', async () => {
+    const canvasToBlob = vi.fn(async () => new Blob(['j'], { type: 'image/jpeg' }));
+    const blob = await encodeSummaryImage('jpeg', canvasToBlob);
+    expect(canvasToBlob).toHaveBeenCalledWith('image/jpeg', 0.92);
+    expect(blob.type).toBe('image/jpeg');
   });
 
   it('rejects with a clear error if the browser cannot produce WebP bytes', async () => {
     const canvasToBlob = vi.fn(async () => new Blob(['p'], { type: 'image/png' }));
-    await expect(
-      encodeSummaryImage(pixels, 'webp', { canvasToBlob, encodeJxl: vi.fn() }),
-    ).rejects.toThrow(/webp/i);
+    await expect(encodeSummaryImage('webp', canvasToBlob)).rejects.toThrow(/webp/i);
+  });
+
+  it('rejects when the canvas returns nothing', async () => {
+    await expect(encodeSummaryImage('jpeg', async () => null)).rejects.toThrow(/jpeg/i);
   });
 });
