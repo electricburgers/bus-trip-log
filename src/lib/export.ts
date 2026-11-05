@@ -29,7 +29,7 @@ export interface PdfPhoto {
 const pdfSafe = (s: string) => s.replace(/—/g, '-').replace(/–/g, '-').replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
 
 /** One summary page, then one page per photo. Returns the raw PDF bytes. */
-export function buildPdf(trip: Trip, photos: PdfPhoto[]): Uint8Array {
+export function buildPdf(trip: Trip, photos: PdfPhoto[]): Uint8Array<ArrayBuffer> {
   const doc = new jsPDF({ unit: 'pt', format: 'letter' });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();

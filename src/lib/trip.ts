@@ -166,3 +166,16 @@ export function formatTripSummary(trip: Trip): SummaryLine[] {
   lines.push({ text: trip.postTripReport });
   return lines;
 }
+
+/** The usual charter shape: yard → pick up → drop off → pick up → drop off → yard. */
+export function createCharterTemplate(
+  input: { date: string; tripNumber: string; driver: string; client?: string },
+  nextId: IdGen = defaultId,
+): Trip {
+  let t = createTrip(input, nextId);
+  t = addStop(t, { type: 'pick-up' }, 1, nextId);
+  t = addStop(t, { type: 'drop-off' }, 2, nextId);
+  t = addStop(t, { type: 'pick-up' }, 3, nextId);
+  t = addStop(t, { type: 'drop-off' }, 4, nextId);
+  return t;
+}

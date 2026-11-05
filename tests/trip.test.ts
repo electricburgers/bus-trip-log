@@ -132,3 +132,19 @@ describe('formatTripSummary', () => {
     expect(lines.at(-1)).toBe('No defects. No incidents.');
   });
 });
+
+describe('createCharterTemplate', () => {
+  it('pre-builds the usual out-and-back charter stops', async () => {
+    const { createCharterTemplate } = await import('../src/lib/trip');
+    const t = createCharterTemplate({ date: '2026-11-02', tripNumber: '148053', driver: 'D' }, ids());
+    expect(t.stops.map((s) => s.type)).toEqual([
+      'arrive-yard',
+      'pick-up',
+      'drop-off',
+      'pick-up',
+      'drop-off',
+      'return-to-yard',
+    ]);
+    expect(new Set(t.stops.map((s) => s.id)).size).toBe(6);
+  });
+});
