@@ -16,6 +16,7 @@ import {
   type Trip,
 } from '../lib/trip';
 import type { TripPhoto } from '../lib/types';
+import type { ThemeController } from './theme';
 import type { ExportResult, ExportTrip } from './exporter';
 
 export const DEFAULT_DRIVER = 'Manalo, Miguel';
@@ -27,6 +28,7 @@ export interface AppDeps {
   storage: Storage;
   exportTrip: ExportTrip;
   deliver: (result: ExportResult, mode: 'download' | 'share') => Promise<void>;
+  theme?: ThemeController;
 }
 
 const esc = (s: string) =>
@@ -46,6 +48,10 @@ const readFile = (file: File) =>
   });
 
 export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<void> {
+  const themeButton = () =>
+    deps.theme
+      ? `<button type="button" data-action="theme" class="small theme-toggle" aria-label="Color theme">${deps.theme.label()}</button>`
+      : '';
   const { store, now, storage } = deps;
   let trip: Trip | null = null;
   let photos: TripPhoto[] = [];
@@ -79,7 +85,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<void> 
   function homeHtml(trips: Trip[]): string {
     const driver = storage.getItem('driver') ?? DEFAULT_DRIVER;
     return `
-      <header class="top"><h1>Bus Trip Log</h1></header>
+      <header class="top"><h1>Bus Trip Log</h1>${themeButton()}</header>
       <main>
         <section class="card">
           <h2>New charter trip</h2>
@@ -173,6 +179,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<void> 
       <header class="top">
         <button data-action="home" class="small">‹ Trips</button>
         <h1>${esc(formatTripSummary(t)[0]!.text)}</h1>
+        ${themeButton()}
       </header>
       <main>
         <section class="card">
@@ -306,6 +313,11 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<void> 
     const action = btn.dataset.action!;
     const stopId = btn.closest<HTMLElement>('[data-stop]')?.dataset.stop;
 
+    if (action === 'theme') {
+      deps.theme?.cycle();
+      root.querySelectorAll('[data-action="theme"]').forEach((b) => (b.textContent = deps.theme!.label()));
+      return;
+    }
     if (action === 'open') return openTrip(btn.dataset.id!);
     if (action === 'home') return showHome();
     if (!trip) return;

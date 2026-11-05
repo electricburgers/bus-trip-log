@@ -1,3 +1,4 @@
+import { mapSequential } from '../lib/async';
 import { encodeSummaryImage, type PdfPhoto } from '../lib/export';
 import { layoutStack } from '../lib/layout';
 import { formatTripSummary } from '../lib/trip';
@@ -14,6 +15,14 @@ async function decode(photo: TripPhoto): Promise<ImageBitmap> {
 /** Shrink and re-encode as JPEG so PDFs stay small and jsPDF can embed them. */
 export async function photoToPdfPhoto(photo: TripPhoto): Promise<PdfPhoto> {
   const bmp = await decode(photo);
+  try {
+    return drawPdfPhoto(photo, bmp);
+  } finally {
+    bmp.close();
+  }
+}
+
+function drawPdfPhoto(photo: TripPhoto, bmp: ImageBitmap): PdfPhoto {
   const scale = Math.min(1, MAX_EDGE / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bmp.width * scale);
@@ -25,14 +34,25 @@ export async function photoToPdfPhoto(photo: TripPhoto): Promise<PdfPhoto> {
   return { label: photo.label, format: 'JPEG', dataUrl: canvas.toDataURL('image/jpeg', 0.85) };
 }
 
+/** Same face as the app (self-hosted Inter), so exports match what you see. */
+const FONT = "'Inter', system-ui, sans-serif";
 const WIDTH = 1080;
 const PAD = 40;
 const LINE = 44;
 
 /** One tall canvas: the text summary on top, then every photo with a caption. */
 export async function renderStackCanvas(trip: Trip, photos: TripPhoto[]): Promise<HTMLCanvasElement> {
+  // Canvas text needs the web font to be loaded first, or it silently draws in the fallback.
+  await Promise.all([document.fonts?.load(`400 28px ${FONT}`), document.fonts?.load(`700 28px ${FONT}`)]);
   const lines = formatTripSummary(trip);
-  const bitmaps = await Promise.all(photos.map(decode));
+  // Pass 1 reads only each photo's size; pass 2 decodes one at a time to draw it. Peak memory
+  // is one full-size bitmap rather than all of them at once.
+  const sizes = await mapSequential(photos, async (p) => {
+    const bmp = await decode(p);
+    const size = { width: bmp.width, height: bmp.height };
+    bmp.close();
+    return size;
+  });
   const header = PAD * 2 + lines.length * LINE;
   const layout = layoutStack({
     width: WIDTH,
@@ -40,7 +60,7 @@ export async function renderStackCanvas(trip: Trip, photos: TripPhoto[]): Promis
     headerHeight: header,
     labelHeight: 44,
     gap: 24,
-    photos: bitmaps.map((b) => ({ width: b.width, height: b.height })),
+    photos: sizes,
   });
 
   const canvas = document.createElement('canvas');
@@ -53,14 +73,16 @@ export async function renderStackCanvas(trip: Trip, photos: TripPhoto[]): Promis
   ctx.textBaseline = 'top';
 
   lines.forEach((line, i) => {
-    ctx.font = `${line.bold ? '700' : '400'} ${i === 0 ? 34 : 28}px system-ui, sans-serif`;
+    ctx.font = `${line.bold ? '700' : '400'} ${i === 0 ? 34 : 28}px ${FONT}`;
     ctx.fillText(line.text, PAD, PAD + i * LINE, WIDTH - PAD * 2);
   });
 
-  layout.items.forEach((item, i) => {
-    ctx.font = '700 26px system-ui, sans-serif';
+  await mapSequential(layout.items, async (item, i) => {
+    ctx.font = `700 26px ${FONT}`;
     ctx.fillText(photos[i]!.label, PAD, item.labelY + 8, WIDTH - PAD * 2);
-    ctx.drawImage(bitmaps[i]!, PAD, item.imageY, item.imageWidth, item.imageHeight);
+    const bmp = await decode(photos[i]!);
+    ctx.drawImage(bmp, PAD, item.imageY, item.imageWidth, item.imageHeight);
+    bmp.close();
   });
   return canvas;
 }

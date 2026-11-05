@@ -11,6 +11,21 @@ A phone-friendly web app for filling out charter trip sheets without reconstruct
 5. **Build report**, then check **To do before you hand it in** is clear.
 6. **Export**: PDF includes the summary and every photo. WebP and JPEG produce one tall image of the same content.
 
+## Offline, install, dark mode
+
+- **Install it**: open the site in Safari, Share, **Add to Home Screen**. After the first visit the whole app (fonts and icons included) is cached and opens with no signal.
+- **Updates**: each deploy gets a new content-hashed cache. When one is ready a banner shows **Update**; nothing swaps in mid-trip until you tap it.
+- **Storage**: the app asks the browser to keep your trips and photos permanently (`navigator.storage.persist()`), so iOS is less likely to clear them.
+- **Dark mode**: the **◐ Auto / ☀ Light / ☾ Dark** button in the header. Auto follows the phone.
+- **Fonts**: Inter (SIL Open Font License, `src/assets/fonts/OFL.txt`), self-hosted. No requests to Google.
+
+## Performance notes (Big O)
+
+- Photo lookups use a key range on `tripId:order:id` keys: O(log P + k) instead of reading every photo's bytes from every trip (O(P)). Note: this changes the database layout from the first version; if you saved photos with it, re-take them.
+- Exports decode photos one at a time (`mapSequential`), so memory stays at one bitmap, not O(photos).
+- Service worker: precache is O(files) once per deploy; lookups are O(1) per request.
+- Odometer estimation, validation and layout are single O(n) passes over a handful of stops.
+
 ## Develop
 
 ```bash

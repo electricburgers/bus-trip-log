@@ -1,3 +1,4 @@
+import { mapSequential } from '../lib/async';
 import { buildPdf, EXPORT_FORMATS, exportFilename, type ExportFormat } from '../lib/export';
 import type { Trip, TripPhoto } from '../lib/types';
 import { encodeCanvas, photoToPdfPhoto, renderStackCanvas } from './images';
@@ -12,7 +13,7 @@ export type ExportTrip = (trip: Trip, photos: TripPhoto[], format: ExportFormat)
 export const exportTrip: ExportTrip = async (trip, photos, format) => {
   const filename = exportFilename(trip, format);
   if (format === 'pdf') {
-    const pdfPhotos = await Promise.all(photos.map(photoToPdfPhoto));
+    const pdfPhotos = await mapSequential(photos, photoToPdfPhoto);
     const bytes = buildPdf(trip, pdfPhotos);
     return { blob: new Blob([bytes], { type: EXPORT_FORMATS.pdf.mime }), filename };
   }
